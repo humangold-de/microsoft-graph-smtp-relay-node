@@ -1,18 +1,20 @@
 # Stage 1: Build
-FROM node:22-slim as builder
+FROM node:22-slim AS builder
 WORKDIR /usr/src/app
-COPY package*.json ./
-RUN npm run install
+RUN npm install -g pnpm
+COPY package*.json pnpm-lock.yaml ./
+RUN pnpm install
 COPY . .
-RUN npm run build
+RUN pnpm run build
 
 # Stage 2: Runtime
 FROM node:22-slim
 WORKDIR /usr/src/app
 ENV NODE_ENV=production
 ENV SMTP_RELAY_HOSTNAME=0.0.0.0
-COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm install -g pnpm
+COPY package*.json pnpm-lock.yaml ./
+RUN pnpm install --prod
 COPY --from=builder /usr/src/app/dist ./dist
 EXPOSE 25 587
 CMD ["node", "dist/index.js"]
