@@ -1,8 +1,9 @@
 # Stage 1: Build
 FROM node:22-slim AS builder
 WORKDIR /usr/src/app
+ENV CI=true
 RUN npm install -g pnpm
-COPY package*.json pnpm-lock.yaml ./
+COPY package*.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm approve-builds --all
 RUN pnpm install
 COPY . .
@@ -14,7 +15,7 @@ WORKDIR /usr/src/app
 ENV NODE_ENV=production
 ENV SMTP_RELAY_HOSTNAME=0.0.0.0
 RUN npm install -g pnpm
-COPY package*.json pnpm-lock.yaml ./
+COPY package*.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm approve-builds --all
 RUN pnpm install --prod
 COPY --from=builder /usr/src/app/dist ./dist
