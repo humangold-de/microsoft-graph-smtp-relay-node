@@ -1,16 +1,18 @@
-FROM node:22-slim
-
+# Stage 1: Build
+FROM node:22-slim as builder
 WORKDIR /usr/src/app
-
-ENV NODE_ENV=production
-
 COPY package*.json ./
-RUN npm ci --production
+RUN npm run install
+COPY . .
+RUN npm run build
 
-COPY dist/ .
-
+# Stage 2: Runtime
+FROM node:22-slim
+WORKDIR /usr/src/app
+ENV NODE_ENV=production
 ENV SMTP_RELAY_HOSTNAME=0.0.0.0
-
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=builder /usr/src/app/dist ./dist
 EXPOSE 25 587
-
-CMD ["node", "index.js"]
+CMD ["node", "dist/index.js"]
