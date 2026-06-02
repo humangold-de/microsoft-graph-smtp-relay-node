@@ -95,32 +95,85 @@ npm run build
 npm start
 ```
 
-## Docker
 
-**Plain mode** (port 25):
-
-```bash
-docker build -t microsoft-graph-smtp-relay-node .
-docker run -d --name smtp-relay-node \
-  -p 25:25 \
-  --env-file .env \
-  microsoft-graph-smtp-relay-node
-```
-
-**TLS mode** — mount certificates and expose 587:
-
-```bash
-docker run -d --name smtp-relay-node \
-  -p 587:587 \
-  -v /path/to/certs:/certs:ro \
-  -e SMTP_AUTH_METHOD=tls \
-  -e TLS_KEY_PATH=/certs/key.pem \
-  -e TLS_CERT_PATH=/certs/cert.pem \
-  --env-file .env \
-  microsoft-graph-smtp-relay-node
-```
 
 See `examples/docker-compose.yaml` for a compose skeleton.
+
+## Using the relay with ERPNext
+
+This relay is intended to run as a separate service next to ERPNext. In a Docker stack, the relay should be started as its own container and then referenced by ERPNext using the relay service name and port.
+
+Important: first get the relay running and verify it can start successfully, then test the SMTP connection. When you later enable ERPNext as the Default Outgoing Email, remember to change the mail server port to match the relay mode you are using (for example, `25` for plain mode or `587` for TLS mode).
+
+### Basic compose setup
+
+In a compose file, add the relay service and share the same Docker network as ERPNext. A simple relay service looks like this:
+
+```yaml
+services:
+  smtp_relay:
+    build: .
+    environment:
+      TENANT_ID: "your-tenant-id"
+      CLIENT_ID: "your-client-app-id"
+      CLIENT_SECRET: "your-client-app-secret"
+      SMTP_AUTH_METHOD: plain
+      SMTP_RELAY_HOSTNAME: 0.0.0.0
+      SMTP_RELAY_PORT: 25
+      SMTP_AUTH_USER: erpnext
+      SMTP_AUTH_PASS: supersecret
+      ALLOWED_IPS: 0.0.0.0/0
+    ports:
+      - "25:25"
+```
+
+If you are using TLS mode, set `SMTP_AUTH_METHOD=tls`, configure `TLS_KEY_PATH` and `TLS_CERT_PATH`, and expose port `587` instead.
+
+### What ERPNext should use
+
+In ERPNext, configure the outgoing mail server values to point to the relay container:
+
+- Host: `smtp_relay` (the relay service name)
+- Port: `25` (or `587` if you are using TLS)
+- Use TLS: only if the relay is configured for `tls`
+- Login: `SMTP_AUTH_USER`
+- Password: `SMTP_AUTH_PASS`
+
+Because ERPNext and the relay share the same compose network, ERPNext can use the service name instead of an IP address.
+
+### Environment variables to set
+
+At a minimum you should configure:
+
+- `TENANT_ID`
+- `CLIENT_ID`
+- `CLIENT_SECRET`
+- `SMTP_AUTH_METHOD`
+- `SMTP_RELAY_HOSTNAME`
+- `SMTP_RELAY_PORT`
+- `SMTP_AUTH_USER`
+- `SMTP_AUTH_PASS`
+
+If you use TLS mode, also set:
+
+- `TLS_KEY_PATH`
+- `TLS_CERT_PATH`
+
+Optional but useful:
+
+- `ALLOWED_IPS` — restrict which IPs may connect
+- `SAVE_TO_SENT` — save sent mail in Graph
+- `LOG_LEVEL` — `info`, `debug`, etc.
+
+### Recommended flow
+
+1. Copy `.env.sample` to `.env`.
+2. Fill in Azure Graph credentials and SMTP auth values.
+3. Start the relay container in Docker Compose.
+4. Confirm the relay starts cleanly and listens on the expected port.
+5. Test the SMTP relay manually before.
+
+Once the relay works, you can then point ERPNext at it and enable it as the outgoing mail server.
 
 ## Development
 

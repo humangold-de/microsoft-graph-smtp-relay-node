@@ -231,8 +231,19 @@ export class MicrosoftGraphHandler {
         `Graph API error ${response.status} for ${method} ${url}: ${text}`,
       );
     }
+
     if (response.status === 204) return null;
-    return response.json();
+
+    const text = await response.text();
+    if (!text) return null;
+
+    try {
+      return JSON.parse(text);
+    } catch (err: any) {
+      throw new Error(
+        `Failed to parse JSON response for ${method} ${url}: ${err.message} - body: ${text}`,
+      );
+    }
   }
 
   private async createDraft(
